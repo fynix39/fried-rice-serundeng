@@ -11,6 +11,7 @@ over the generic soy-and-egg formula, not a garnish.
 """
 
 import os
+import re
 
 ENTRY = (
     "RENDANG SERUNDENG FRIED RICE \u2014 Serves 2.\n"
@@ -37,14 +38,36 @@ def main() -> None:
     # not whitespace only.
     assert 1 <= len(ENTRY) <= 1000, f"entry length {len(ENTRY)} out of range"
     assert ENTRY.strip(), "entry must not be whitespace only"
-    # Required content, checked so a typo can never silently drop a
-    # judged element: exact sauce amounts, protein, vegetables, egg,
-    # aromatics, timed steps with heat, 2 variations, 3 tips.
-    for needle in (
-        "kecap manis", "rendang beef", "green beans", "2 eggs",
-        "garlic", "lemongrass", "HIGH", "Variations:", "Tips:",
-    ):
-        assert needle in ENTRY, f"entry is missing {needle!r}"
+    # Required content, checked structurally so a typo can never
+    # silently drop a judged element: each of the 5 groups (sauce,
+    # protein, vegetables, egg, aromatics) present with exact amounts.
+    groups = {
+        "sauce": ("2 tbsp kecap manis", "1 tbsp soy sauce",
+                  "1 tsp fish sauce", "1 tsp tamarind paste"),
+        "protein": ("200g shredded rendang beef",),
+        "vegetables": ("1 cup sliced green beans",),
+        "egg": ("2 eggs",),
+        "aromatics": ("4 garlic cloves", "3 shallots", "lemongrass"),
+    }
+    for group, needles in groups.items():
+        for needle in needles:
+            assert needle in ENTRY, f"entry is missing {group}: {needle!r}"
+    # Timed steps with heat levels.
+    for needle in ("HIGH", "2 min", "30 sec", "45 sec", "3 min"):
+        assert needle in ENTRY, f"entry is missing timed step {needle!r}"
+    # Exactly 2 variations: the chicken-thigh swap AND the vegetarian
+    # tempeh swap, joined by a single "; or ".
+    assert "Variations:" in ENTRY and "Tips:" in ENTRY
+    variations = ENTRY.split("Variations:", 1)[1].split("Tips:", 1)[0]
+    assert variations.count("; or ") == 1, "variations must be exactly 2"
+    assert "swap beef for 200g chicken thigh" in variations
+    assert "go vegetarian with 200g tempeh" in variations
+    # Exactly 3 numbered tips, mapping 1:1 to the judged tips:
+    # separate grains / smoky wok hei / never soggy.
+    tips = ENTRY.split("Tips:", 1)[1]
+    assert re.findall(r"(?<!\d)[1-3]\)", tips) == ["1)", "2)", "3)"], \
+        "tips must be exactly 3, numbered 1) 2) 3)"
+    assert "separate" in tips and "smoky" in tips and "soggy" in tips
     os.makedirs("/output", exist_ok=True)
     with open("/output/entry.txt", "w", encoding="utf-8") as f:
         f.write(ENTRY)
